@@ -12,8 +12,8 @@ menu_order = -4
 ADD = "Add"
 FORM = (
     "Public name: the address typed by the visitors.\n"
-    "Application: where the proxy finds it, with http:// or https:// and the "
-    "port if it is not the usual one.")
+    "Application: where the proxy finds it, such as "
+    "https://192.168.1.10 or http://192.168.1.10:8080")
 
 
 def message(title, text):
@@ -58,7 +58,7 @@ def ask_verify(name, target):
 def edit(name=None):
     """Form of a new site, or of the site NAME. True if something changed"""
     site = proxy.load().get(name, {})
-    values = [name or "", site.get("target", "http://"),
+    values = [name or "", site.get("target", ""),
               str(site.get("upload", 64))]
     while True:
         labels = ["Public name", "Application", "Max upload MB"]

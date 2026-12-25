@@ -85,11 +85,14 @@ def valid_name(name):
 
 
 def valid_target(target):
-    """Normalized http(s)://host[:port]"""
+    """Normalized http(s)://host[:port]. Without scheme: http"""
+    target = target.strip()
+    if "://" not in target:
+        target = f"http://{target}"
     error = ProxyError("Enter the address of the application, such as "
                        "https://192.168.1.10 or http://192.168.1.10:8080")
     try:
-        url = urllib.parse.urlsplit(target.strip())
+        url = urllib.parse.urlsplit(target)
         host, port = url.hostname, url.port
     except ValueError:
         raise error from None

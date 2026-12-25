@@ -20,6 +20,12 @@ daemon_interval="5m"
 EOF
 systemctl disable ddclient.service
 
+cat >/etc/confconsole/services.txt <<'EOF'
+Proxy:      Advanced Menu, Reverse proxy
+Webmin:     https://$ipaddr:12321
+SSH/SFTP:   root@$ipaddr (port 22)
+EOF
+
 rm -f /etc/nginx/sites-enabled/default /etc/nginx/turnkey-proxy.d/.keep
 ln -s ../sites-available/00-default /etc/nginx/sites-enabled/00-default
 nginx -t

@@ -73,7 +73,7 @@ code() { web -o /dev/null -w '%{http_code}' "$@" 2>/dev/null || true; }
 refused() { ! turnkey-proxy "$@" >"$work/out" 2>&1 || fail "accepted: $*"; grep -q '^Error: ' "$work/out" || { cat "$work/out"; fail "unclear error: $*"; }; }
 
 # a site
-turnkey-proxy add App.example.com http://127.0.0.1:18080
+turnkey-proxy add App.example.com 127.0.0.1:18080
 [ "$(code https://app.example.com/)" = 200 ] || fail "site not published"
 [ "$(web -o /dev/null -w '%{http_code} %{redirect_url}' 'http://app.example.com/a?b=c')" = '301 https://app.example.com/a?b=c' ] || fail "HTTP is not redirected"
 web -H 'X-Forwarded-For: 6.6.6.6' -H 'X-Real-IP: 6.6.6.6' 'https://app.example.com/a%20b?c=d%2Fe' >"$work/h.json"
@@ -109,6 +109,7 @@ refused add b.example.com 'http://127.0.0.1:80;'
 refused add b.example.com ftp://127.0.0.1
 refused add b.example.com http://user@127.0.0.1
 refused add b.example.com http://no-such-machine.invalid
+refused add b.example.com ''
 refused remove b.example.com
 [ "$(code https://app.example.com/)" = 200 ] || fail "site lost after an error"
 [ "$(turnkey-proxy list | wc -l)" = 2 ] || fail "wrong sites were saved"
