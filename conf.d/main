@@ -1,0 +1,35 @@
+#!/bin/bash -ex
+
+# DNS validation of the certificates: the tool that Confconsole would install at
+# the first use. The 'full' variant takes 870 MB: this one covers Cloudflare and
+# the other providers with a plain web API.
+VENV=/usr/local/src/venv/lexicon
+mkdir -p "$(dirname $VENV)"
+python3 -m venv $VENV
+$VENV/bin/pip install --no-cache-dir dns-lexicon==3.28.0
+$VENV/bin/pip check
+$VENV/bin/lexicon --help | grep -q cloudflare
+
+# dynamic DNS: started when a site asks for it
+rm -f /etc/ddclient.conf
+cat >/etc/default/ddclient <<'EOF'
+run_dhclient="false"
+run_ipup="false"
+run_daemon="true"
+daemon_interval="5m"
+EOF
+systemctl disable ddclient.service
+
+cat >/etc/confconsole/services.txt <<'EOF'
+Proxy:      Advanced Menu, Reverse proxy
+Webmin:     https://$ipaddr:12321
+SSH/SFTP:   root@$ipaddr (port 22)
+EOF
+
+rm -f /etc/nginx/sites-enabled/default /etc/nginx/turnkey-proxy.d/.keep
+ln -s ../sites-available/00-default /etc/nginx/sites-enabled/00-default
+nginx -t
+systemctl enable nginx.service
+
+mkdir -p /etc/turnkey-proxy
+turnkey-proxy list

@@ -1,0 +1,85 @@
+#!/usr/bin/python3
+"""Publish web applications through this proxy.
+
+The same functions are in Confconsole: Advanced menu, Reverse proxy.
+"""
+
+import argparse
+import getpass
+import os
+import sys
+
+sys.path.insert(0, "/usr/local/lib/turnkey-proxy")
+import turnkey_proxy as proxy  # noqa: E402
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("list", help="published sites")
+    for command, text in (("add", "publish a site"), ("set", "change a site")):
+        cmd = sub.add_parser(command, help=text)
+        cmd.add_argument("name", help="public name, such as app.example.com")
+        cmd.add_argument("target", nargs=None if command == "add" else "?",
+                         help="application, such as http://192.168.1.10:8080")
+        cmd.add_argument("--verify", action=argparse.BooleanOptionalAction,
+                         help="check the certificate of an https application")
+        cmd.add_argument("--dns", action=argparse.BooleanOptionalAction,
+                         help="create the DNS record on Cloudflare and keep it "
+                         "on the public address of this network")
+        cmd.add_argument("--upload", metavar="MB", help="largest upload")
+    for command, text in (("enable", "publish again"),
+                          ("disable", "stop publishing, keep the settings"),
+                          ("remove", "delete a site from the proxy"),
+                          ("check", "check application, certificate and DNS")):
+        sub.add_parser(command, help=text).add_argument("name")
+    sub.add_parser("token", help="set the Cloudflare API token "
+                   "(asked, or read from the standard input)")
+    sub.add_parser("zones", help="domains that the token can change")
+    sub.add_parser("apply", help="write the configuration again")
+    args = parser.parse_args()
+
+    if os.geteuid():
+        sys.exit("Error: run it as root")
+    if args.command == "list":
+        for name, site in sorted(proxy.load().items()):
+            notes = [text for text, on in (
+                ("disabled", not site["enabled"]),
+                ("dns", site["dns"]),
+                ("certificate not checked", not site["verify"]
+                 and site["target"].startswith("https:"))) if on]
+            print(name, "->", site["target"],
+                  f"({', '.join(notes)})" if notes else "")
+    elif args.command in ("add", "set"):
+        values = {key: getattr(args, key)
+                  for key in ("target", "verify", "dns", "upload")
+                  if getattr(args, key) is not None}
+        if args.command == "add":
+            proxy.put(args.name, new=True, **values)
+        else:
+            proxy.change(args.name, **values)
+    elif args.command in ("enable", "disable"):
+        proxy.change(args.name, enabled=args.command == "enable")
+    elif args.command == "remove":
+        proxy.remove(args.name)
+    elif args.command == "check":
+        result = proxy.check(args.name)
+        for good, text in result:
+            print("ok " if good else "NO ", text)
+        sys.exit(not all(good for good, _ in result))
+    elif args.command == "token":
+        proxy.set_token(getpass.getpass("Cloudflare API token: ")
+                        if sys.stdin.isatty() else sys.stdin.readline())
+        proxy.apply()
+        print("Domains:", ", ".join(sorted(proxy.zones())) or "none")
+    elif args.command == "zones":
+        print("\n".join(sorted(proxy.zones())))
+    elif args.command == "apply":
+        proxy.apply()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except proxy.ProxyError as e:
+        sys.exit(f"Error: {e}")

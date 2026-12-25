@@ -1,0 +1,9 @@
+#include <turnkey/base>
+
+nginx
+ddclient
+
+/* certificates with the DNS challenge */
+dehydrated
+authbind
+python3-venv
